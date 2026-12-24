@@ -1,23 +1,21 @@
-## PL Export Settings Manager
+## <img src="src/main/resources/dev/rsems/plexportsettingsmanager/icon-128.png" alt="" width="40" align="top" /> PL Export Settings Manager
 
 A graphical application to **manage DxO PhotoLab's export settings**: reorder and rename them, and compare and copy them between 
 PhotoLab versions and installations.
 
-Latest beta release (Windows .msi): https://github.com/rschr/pl-export-settings-manager/releases/tag/0.4.0  
+**Downloads** (.deb for Debian, Ubuntu and Linux Mint, .msi for Windows): https://github.com/rschr/pl-export-settings-manager/releases
 
-<img src="https://github.com/user-attachments/assets/411c2c7f-2ce5-43b6-8999-b62bdeb8a3e5" alt="img1" width="200" />
+<img src="doc/screenshot-main.png" alt="The export settings of a PhotoLab installation" width="420" />
 
-<img src="https://github.com/user-attachments/assets/ce1b0cfb-6cac-4846-aee4-392c6f93334e" alt="img1" width="200" />
+Comparing two installations, one under Wine and one under Windows:
 
-<img src="https://github.com/user-attachments/assets/3eb9eb05-039b-433d-88e2-00b7db74ecfa" alt="img1" width="200" />
+<img src="doc/screenshot-compare.png" alt="Two lists of export settings side by side, with arrows to copy settings" width="640" />
 
-<img src="https://github.com/user-attachments/assets/7d5243ce-b565-404e-865a-97ce594b7de9" alt="img1" width="227" />
+Before anything is copied, you see what is going to change:
 
-<img src="https://github.com/user-attachments/assets/0d2cbce8-1a0c-41e5-8e84-764109eca3fd" alt="img1" width="227" />
+<img src="doc/screenshot-copy-all.png" alt="Dialog listing the settings that will be overwritten and added" width="640" />
 
-
-
-Opens a user config file from the list of available ones. You’ll then see the settings listed in their current order. You can reorder 
+Open a user config file from the list of available ones. You’ll then see the settings listed in their current order. You can reorder 
 any entry by clicking on it and using the up/down buttons. If you want, you can also edit the names of the individual settings. When 
 you’re done, click Save, and the changes will be saved in PhotoLab. Just in case, the original config is kept as a backup with a 
 timestamp and can be restored as needed, either using the application itself or manually.
@@ -49,4 +47,7 @@ that yet.
 
 Disclaimer: this is beta software, no warranties that it doesn't break things.
 
-In first tests with PhotoLab 9.5 and user configs dating back to PhotoLab 3 though it did what it's supposed to do.
+In tests with PhotoLab 9.5, PhotoLab 10.4 under Wine, and user configs dating back to PhotoLab 3, it did what it's supposed 
+to do though.
+
+This project is not affiliated with DxO Labs. DxO and PhotoLab are trademarks of their owner.
