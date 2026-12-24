@@ -1,8 +1,9 @@
-## PhotoLab Output Settings Reorderer
+## PL Export Settings Manager
 
-This is a quick attempt at a graphical application to **reorder DxO PhotoLab's export settings list**.
+A graphical application to **manage DxO PhotoLab's export settings**: reorder and rename them, and compare and copy them between 
+PhotoLab versions and installations.
 
-Latest beta release (Windows .msi): https://github.com/rschr/photolab-output-settings-reorderer/releases/tag/0.4.0  
+Latest beta release (Windows .msi): https://github.com/rschr/pl-export-settings-manager/releases/tag/0.4.0  
 
 <img src="https://github.com/user-attachments/assets/411c2c7f-2ce5-43b6-8999-b62bdeb8a3e5" alt="img1" width="200" />
 
@@ -23,21 +24,29 @@ timestamp and can be restored as needed, either using the application itself or 
 
 A view of every named setting's full parameters-and-values list as in DxO's config file can also be opened.
 
-The Settings Reorderer should work with virtually all PhotoLab versions starting with 3. (However, full cross-version compatibility 
-of the user.config files it reads cannot be assumed.)
+The app works with the export settings of PhotoLab 3 to 10.
 
-The Reorderer can also **import export settings from other (like, earlier) versions**. PhotoLab keeps settings from earlier versions
-on the system. This should come in handy when, like I've been experiencing it, a new PhotoLab Version does not import the last version's
-settings.
+With **Compare/Import**, a second list of export settings appears next to the open one: from another PhotoLab version, or from another 
+installation, for example one under Wine and one under Windows. You can copy single settings or all of them in either direction, and 
+optionally make one side identical to the other. PhotoLab keeps settings from earlier versions on the system. This should come in handy 
+when, like I've been experiencing it, a new PhotoLab version does not import the last version's settings.
+
+Settings are recognized by their internal Id even if you renamed them on one side. PhotoLab has changed the format of its export settings 
+several times. Settings are converted to the newer format when you copy them, following what PhotoLab itself does on an update. Copying 
+them to an older format is not possible.
 
 UI languages implemented so far are English and German.
 
-The application is written – with massive help of Claude Code – in Java with JavaFx, packaging is implemented for Windows (.msi and .exe installers) 
-and Linux (.deb packaging)[^1]. Apple macOS packaging is easy to add, but since I have no Apple myself I didn't do that yet.
+The app finds all PhotoLab versions on the system. On Linux, that means **PhotoLab running under Wine** in `~/.wine`, any 
+other `~/.wine…` prefix, `$WINEPREFIX` and the usual places of Bottles, Lutris, PlayOnLinux and CrossOver, and PhotoLab on **mounted 
+Windows partitions**. If there is more than one installation, you can choose which one to open or import from. (To get PhotoLab running under 
+Wine, see [DxO-PhotoLab-Wine](https://github.com/rschr/DxO-PhotoLab-Wine).)
+
+The application is written – with massive help of Claude Code – in Java with JavaFx. `mvn package` on Linux builds a .deb package for 
+Debian, Ubuntu and Linux Mint, which needs Java 25 or later. The Windows installers (.msi and .exe) are built on Windows with 
+`mvn -Ppackage-windows package` and include Java. Apple macOS packaging is easy to add, but since I have no Apple myself I didn't do 
+that yet.
 
 Disclaimer: this is beta software, no warranties that it doesn't break things.
 
 In first tests with PhotoLab 9.5 and user configs dating back to PhotoLab 3 though it did what it's supposed to do.
-
-[^1]: Only for development purposes as PhotoLab unfortunately is not available for Linux, doesn't run on Wine, and 
-even a VM is only of use if it's got access to its own dedicated GPU

@@ -1,4 +1,4 @@
-package dev.rsems.photolaboutputsettingsreorderer;
+package dev.rsems.plexportsettingsmanager;
 
 import javafx.application.Application;
 

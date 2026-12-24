@@ -1,8 +1,8 @@
-module dev.rsems.photolaboutputsettingsreorderer {
+module dev.rsems.plexportsettingsmanager {
 	requires javafx.controls;
 	requires javafx.fxml;
 	requires java.xml;
 
-	opens dev.rsems.photolaboutputsettingsreorderer to javafx.fxml;
-	exports dev.rsems.photolaboutputsettingsreorderer;
+	opens dev.rsems.plexportsettingsmanager to javafx.fxml;
+	exports dev.rsems.plexportsettingsmanager;
 }

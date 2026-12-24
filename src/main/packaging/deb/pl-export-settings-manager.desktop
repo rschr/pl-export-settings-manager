@@ -1,0 +1,14 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=PL Export Settings Manager
+GenericName=Export Settings Editor for DxO PhotoLab
+GenericName[de]=Exporteinstellungen für DxO PhotoLab
+Comment=Reorder, compare and copy DxO PhotoLab's export settings
+Comment[de]=Exporteinstellungen von DxO PhotoLab ordnen, vergleichen und kopieren
+Icon=pl-export-settings-manager
+Exec=pl-export-settings-manager
+Terminal=false
+StartupNotify=false
+Categories=Graphics;Photography;
+StartupWMClass=dev.rsems.plexportsettingsmanager.PhotoLabApp

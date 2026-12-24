@@ -1,0 +1,13 @@
+Package: pl-export-settings-manager
+Version: @VERSION@
+Section: graphics
+Priority: optional
+Maintainer: rschr <rschr@users.noreply.github.com>
+Architecture: amd64
+Depends: java-runtime (>= 25) | java25-runtime
+Homepage: https://github.com/rschr/pl-export-settings-manager
+Description: Manage the export settings of DxO PhotoLab
+ Reorders, renames and removes the export settings of DxO PhotoLab, and
+ compares and copies them between PhotoLab versions and installations,
+ under Wine as well as on mounted Windows partitions.
+ Requires Java 25 or later.

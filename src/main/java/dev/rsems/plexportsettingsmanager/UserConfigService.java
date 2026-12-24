@@ -1,4 +1,4 @@
-package dev.rsems.photolaboutputsettingsreorderer;
+package dev.rsems.plexportsettingsmanager;
 
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -16,7 +16,6 @@ import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathFactory;
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.io.InputStream;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
@@ -28,7 +27,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Stream;
+import java.util.Map;
+import java.util.UUID;
 
 public class UserConfigService {
 
@@ -39,6 +39,10 @@ public class UserConfigService {
     /** Setting name used in PhotoLab 9.5 and earlier. */
     private static final String SETTING_NAME_95  = "OutputSettings";
 
+    private static final String EMPTY_LIST =
+            "<ArrayOfanyType xmlns=\"http://schemas.microsoft.com/2003/10/Serialization/Arrays\""
+            + " xmlns:i=\"http://www.w3.org/2001/XMLSchema-instance\"/>";
+
     private static final DateTimeFormatter BACKUP_TIMESTAMP =
             DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
 
@@ -46,6 +50,7 @@ public class UserConfigService {
     private Document outerDoc;
     private Document innerDoc;
     private Element valueElement;
+    private SettingsFormat format;
 
     public void setConfigFile(Path path) {
         this.configFile = path;
@@ -55,18 +60,25 @@ public class UserConfigService {
         return configFile;
     }
 
+    /** False e.g. for a file on a partition that is mounted read-only. */
+    public boolean isWritable() {
+        return Files.isWritable(configFile) && Files.isWritable(configFile.toAbsolutePath().getParent());
+    }
+
     public List<OutputSetting> load() throws Exception {
         DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
         dbf.setNamespaceAware(true);
         DocumentBuilder db = dbf.newDocumentBuilder();
         outerDoc = db.parse(configFile.toFile());
 
+        String settingName = SETTING_NAME_96;
         XPath xp = XPathFactory.newInstance().newXPath();
         valueElement = (Element) xp.evaluate(
-                XPATH_SETTINGS_BASE.formatted(SETTING_NAME_96), outerDoc, XPathConstants.NODE);
+                XPATH_SETTINGS_BASE.formatted(settingName), outerDoc, XPathConstants.NODE);
         if (valueElement == null) {
+            settingName = SETTING_NAME_95;
             valueElement = (Element) xp.evaluate(
-                    XPATH_SETTINGS_BASE.formatted(SETTING_NAME_95), outerDoc, XPathConstants.NODE);
+                    XPATH_SETTINGS_BASE.formatted(settingName), outerDoc, XPathConstants.NODE);
         }
         if (valueElement == null) {
             throw new IllegalStateException(
@@ -74,6 +86,7 @@ public class UserConfigService {
         }
 
         String embeddedXml = valueElement.getTextContent();
+        if (embeddedXml.isBlank()) embeddedXml = EMPTY_LIST;
         try (InputStream is = new ByteArrayInputStream(embeddedXml.getBytes(StandardCharsets.UTF_8))) {
             innerDoc = db.parse(is);
         }
@@ -86,28 +99,33 @@ public class UserConfigService {
                 result.add(new OutputSetting((Element) n));
             }
         }
+        format = detectFormat(result, settingName);
         return result;
+    }
+
+    /** The format of the loaded file, which imported settings are converted to. */
+    public SettingsFormat getFormat() {
+        return format;
+    }
+
+    private SettingsFormat detectFormat(List<OutputSetting> settings, String settingName) {
+        SettingsFormat byName = settingName.equals(SETTING_NAME_96)
+                ? SettingsFormat.V10 : SettingsFormat.V9_0;
+        return settings.stream()
+                .map(s -> SettingsFormat.of(s.getElement()))
+                .max(Comparator.naturalOrder())
+                .or(() -> PhotoLabVersion.ofConfig(configFile).map(SettingsFormat::ofVersion))
+                .orElse(byName);
     }
 
     public void save(List<OutputSetting> settings) throws Exception {
         backup();
 
         // Rebuild ArrayOfanyType from current settings order
-        Element firstElement = settings.getFirst().getElement();
-        Document innerDoc = firstElement.getOwnerDocument();
         Element root = innerDoc.getDocumentElement();
-
-        // Remove all existing anyType children
-        NodeList children = root.getChildNodes();
-        List<Node> toRemove = new ArrayList<>();
-        for (int i = 0; i < children.getLength(); i++) {
-            toRemove.add(children.item(i));
+        while (root.hasChildNodes()) {
+            root.removeChild(root.getFirstChild());
         }
-        for (Node n : toRemove) {
-            root.removeChild(n);
-        }
-
-        // Re-append in new order
         for (OutputSetting s : settings) {
             root.appendChild(s.getElement());
         }
@@ -147,55 +165,29 @@ public class UserConfigService {
     }
 
     /**
-     * Searches the platform-specific DxO installation directory for user.config files
-     * inside subdirectories matching {@code DxO.PhotoLab.exe_StrongName_*}.
-     * <p>
-     * Windows: {@code %LOCALAPPDATA%\DxO\DxO.PhotoLab.exe_StrongName_*\}<br>
-     * Linux (test): {@code ~/WindowsData/Fototechnik/DxO/DxO.PhotoLab.exe_StrongName_*\}
+     * Returns a copy of a setting from another file, converted to the format of the loaded one,
+     * for use in {@link #overwriteSetting} or {@link #adoptSetting}.
+     *
+     * @param notes if not null, the name of the setting is added for everything that was lost
      */
-    public static List<Path> findPhotoLabUserConfigs() {
-        String os = System.getProperty("os.name", "").toLowerCase();
-        Path baseDir = os.contains("win")
-                ? Path.of(System.getenv().getOrDefault("LOCALAPPDATA",
-                          System.getProperty("user.home") + "\\AppData\\Local"), "DxO")
-                : Path.of(System.getProperty("user.home"), "WindowsData", "Fototechnik", "DxO");
-
-        if (!Files.isDirectory(baseDir)) return List.of();
-
-        try (Stream<Path> topLevel = Files.list(baseDir)) {
-            return topLevel
-                    .filter(p -> Files.isDirectory(p)
-                            && p.getFileName().toString().startsWith("DxO.PhotoLab.exe_StrongName_"))
-                    .flatMap(strongNameDir -> {
-                        try {
-                            return Files.walk(strongNameDir, 2)
-                                    .filter(p -> Files.isRegularFile(p)
-                                            && p.getFileName().toString().equals("user.config"));
-                        } catch (IOException e) {
-                            return Stream.empty();
-                        }
-                    })
-                    .sorted()
-                    .toList();
-        } catch (IOException e) {
-            return List.of();
+    public OutputSetting convert(OutputSetting setting,
+                                 Map<SettingsConverter.Note, List<String>> notes) {
+        SettingsConverter.Result r = SettingsConverter.convert(setting.getElement(), format, innerDoc);
+        if (notes != null) {
+            for (SettingsConverter.Note note : r.notes()) {
+                notes.computeIfAbsent(note, n -> new ArrayList<>()).add(setting.getOutputName());
+            }
         }
+        return new OutputSetting(r.element());
     }
 
     /**
-     * Loads settings from an arbitrary path without changing this service's state.
-     */
-    public static List<OutputSetting> loadSettingsFrom(Path path) throws Exception {
-        UserConfigService tmp = new UserConfigService();
-        tmp.setConfigFile(path);
-        return tmp.load();
-    }
-
-    /**
-     * Replaces all child elements of {@code target}'s element with imported copies
-     * of {@code source}'s child elements, adopting them into the current inner document.
+     * Replaces the content of {@code target} with a copy of {@code source}, which must come
+     * from {@link #convert}. The target keeps its Id, and stays selected for export or not.
      */
     public void overwriteSetting(OutputSetting target, OutputSetting source) {
+        String id = target.getId();
+        String enabled = target.getField("Enabled");
         Element targetEl = target.getElement();
         Element sourceEl = source.getElement();
         while (targetEl.hasChildNodes()) {
@@ -205,16 +197,24 @@ public class UserConfigService {
         for (int i = 0; i < children.getLength(); i++) {
             targetEl.appendChild(innerDoc.importNode(children.item(i), true));
         }
+        if (id != null) target.setId(id);
+        if (enabled != null) target.setField("Enabled", enabled);
+        target.setOutputName(source.getOutputName());
     }
 
     /**
-     * Imports {@code source}'s element into the current inner document and wraps it
-     * in a new {@link OutputSetting}. The caller is responsible for adding it to the
-     * settings list; {@link #save} will append it to the DOM root automatically.
+     * Copies {@code source}, which must come from {@link #convert}, into a new
+     * {@link OutputSetting}. It gets a new Id if one of the {@code existing} settings already
+     * uses the same. The caller is responsible for adding it to the settings list; {@link #save} will append it to the DOM root automatically.
      */
-    public OutputSetting adoptSetting(OutputSetting source) {
-        Element adopted = (Element) innerDoc.importNode(source.getElement(), true);
-        return new OutputSetting(adopted);
+    public OutputSetting adoptSetting(OutputSetting source, List<OutputSetting> existing) {
+        OutputSetting adopted = new OutputSetting(
+                (Element) innerDoc.importNode(source.getElement(), true));
+        String id = adopted.getId();
+        if (id != null && existing.stream().anyMatch(s -> id.equalsIgnoreCase(s.getId()))) {
+            adopted.setId(UUID.randomUUID().toString());
+        }
+        return adopted;
     }
 
     private String serializeInner(Document doc) throws Exception {

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Starts the app with the first Java 25 or later found under /usr/lib/jvm,
+# otherwise with "java" from the PATH (which may be an older default Java).
+jar=/usr/lib/pl-export-settings-manager/pl-export-settings-manager.jar
+for java in /usr/lib/jvm/java-2[5-9]-*/bin/java /usr/lib/jvm/temurin-2[5-9]-*/bin/java; do
+    [ -x "$java" ] && exec "$java" -jar "$jar" "$@"
+done
+exec java -jar "$jar" "$@"

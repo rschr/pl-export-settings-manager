@@ -5,14 +5,16 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>dev.rsems</groupId>
-    <artifactId>PhotoLabOutputSettingsReorderer</artifactId>
-    <version>0.4.0</version>
-    <name>PhotoLabOutputSettingsReorderer</name>
+    <artifactId>PLExportSettingsManager</artifactId>
+    <version>0.5.0</version>
+    <name>PLExportSettingsManager</name>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <junit.version>5.12.1</junit.version>
-        <app.name>PhotoLabOutputSettingsReorderer</app.name>
+        <app.name>PLExportSettingsManager</app.name>
+        <!-- Debian package revision; the package version is ${project.version}-${deb.revision} -->
+        <deb.revision>1</deb.revision>
         <!-- Stable UUID so MSI upgrades detect prior installs -->
         <app.upgrade.uuid>6c3f4a2e-81b7-4d09-a5f3-2e9c0d7b1a43</app.upgrade.uuid>
     </properties>
@@ -21,16 +23,22 @@
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-controls</artifactId>
-            <version>21.0.6</version>
+            <version>25.0.5.1</version>
         </dependency>
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-fxml</artifactId>
-            <version>21.0.6</version>
+            <version>25.0.5.1</version>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-params</artifactId>
             <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>
@@ -53,6 +61,15 @@
                     <target>25</target>
                 </configuration>
             </plugin>
+            <!-- The version Maven uses by default may be too old for JUnit 5 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.3</version>
+                <configuration>
+                    <useModulePath>false</useModulePath>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.openjfx</groupId>
                 <artifactId>javafx-maven-plugin</artifactId>
@@ -63,7 +80,7 @@
                         <id>default-cli</id>
                         <configuration>
                             <mainClass>
-                                dev.rsems.photolaboutputsettingsreorderer/dev.rsems.photolaboutputsettingsreorderer.PhotoLabApp
+                                dev.rsems.plexportsettingsmanager/dev.rsems.plexportsettingsmanager.PhotoLabApp
                             </mainClass>
                             <launcher>app</launcher>
                             <jlinkZipName>app</jlinkZipName>
@@ -82,7 +99,7 @@
         Windows packaging profile.
         In IntelliJ: activate the 'package-windows' profile in the Maven tool window, then run the 'package' lifecycle goal.
         Prerequisites: JDK 21+, WiX Toolset v3 (for MSI), NSIS (for EXE installer) on PATH.
-        Output: target/installer/PhotoLabOutputSettingsReorderer-<version>.exe and .msi
+        Output: target/installer/PLExportSettingsManager-<version>.exe and .msi
     -->
     <profiles>
         <profile>
@@ -101,7 +118,7 @@
                                 <goals><goal>jlink</goal></goals>
                                 <configuration>
                                     <mainClass>
-                                        dev.rsems.photolaboutputsettingsreorderer/dev.rsems.photolaboutputsettingsreorderer.PhotoLabApp
+                                        dev.rsems.plexportsettingsmanager/dev.rsems.plexportsettingsmanager.PhotoLabApp
                                     </mainClass>
                                     <launcher>app</launcher>
                                     <jlinkImageName>app</jlinkImageName>
@@ -129,7 +146,7 @@
                                         <argument>--runtime-image</argument>
                                         <argument>${project.build.directory}/app</argument>
                                         <argument>--module</argument>
-                                        <argument>dev.rsems.photolaboutputsettingsreorderer/dev.rsems.photolaboutputsettingsreorderer.Launcher</argument>
+                                        <argument>dev.rsems.plexportsettingsmanager/dev.rsems.plexportsettingsmanager.Launcher</argument>
                                         <argument>--name</argument>
                                         <argument>${app.name}</argument>
                                         <argument>--app-version</argument>
@@ -157,7 +174,7 @@
                                         <argument>--runtime-image</argument>
                                         <argument>${project.build.directory}/app</argument>
                                         <argument>--module</argument>
-                                        <argument>dev.rsems.photolaboutputsettingsreorderer/dev.rsems.photolaboutputsettingsreorderer.Launcher</argument>
+                                        <argument>dev.rsems.plexportsettingsmanager/dev.rsems.plexportsettingsmanager.Launcher</argument>
                                         <argument>--name</argument>
                                         <argument>${app.name}</argument>
                                         <argument>--app-version</argument>
@@ -174,6 +191,114 @@
                                         <argument>--win-upgrade-uuid</argument>
                                         <argument>${app.upgrade.uuid}</argument>
                                     </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!--
+            Debian/Ubuntu/Mint package: target/pl-export-settings-manager_<version>-<revision>_amd64.deb
+            Built by the 'package' lifecycle goal wherever dpkg-deb is installed.
+            Contains the app with JavaFX in a single jar; Java itself comes from the distribution.
+        -->
+        <profile>
+            <id>package-deb</id>
+            <activation>
+                <file>
+                    <exists>/usr/bin/dpkg-deb</exists>
+                </file>
+            </activation>
+            <properties>
+                <deb.name>pl-export-settings-manager</deb.name>
+                <deb.version>${project.version}-${deb.revision}</deb.version>
+                <deb.root>${project.build.directory}/deb/${deb.name}</deb.root>
+                <deb.src>${project.basedir}/src/main/packaging/deb</deb.src>
+                <deb.icons>${project.basedir}/src/main/resources/dev/rsems/plexportsettingsmanager</deb.icons>
+                <deb.hicolor>${deb.root}/usr/share/icons/hicolor</deb.hicolor>
+            </properties>
+            <build>
+                <plugins>
+                    <!-- Step 1: app and JavaFX in one jar -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-shade-plugin</artifactId>
+                        <version>3.6.0</version>
+                        <executions>
+                            <execution>
+                                <id>deb-jar</id>
+                                <phase>package</phase>
+                                <goals><goal>shade</goal></goals>
+                                <configuration>
+                                    <createDependencyReducedPom>false</createDependencyReducedPom>
+                                    <shadedArtifactAttached>true</shadedArtifactAttached>
+                                    <shadedClassifierName>linux</shadedClassifierName>
+                                    <filters>
+                                        <filter>
+                                            <artifact>*:*</artifact>
+                                            <excludes>
+                                                <exclude>module-info.class</exclude>
+                                                <exclude>META-INF/versions/*/module-info.class</exclude>
+                                            </excludes>
+                                        </filter>
+                                        <filter>
+                                            <artifact>org.openjfx:*</artifact>
+                                            <excludes>
+                                                <exclude>META-INF/MANIFEST.MF</exclude>
+                                            </excludes>
+                                        </filter>
+                                    </filters>
+                                    <transformers>
+                                        <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                                            <!-- not PhotoLabApp: from a plain jar, JavaFX must be started
+                                                 from a class that doesn't extend Application -->
+                                            <mainClass>dev.rsems.plexportsettingsmanager.Launcher</mainClass>
+                                            <manifestEntries>
+                                                <Enable-Native-Access>ALL-UNNAMED</Enable-Native-Access>
+                                            </manifestEntries>
+                                        </transformer>
+                                    </transformers>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <!-- Step 2: lay out the package and build it -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-antrun-plugin</artifactId>
+                        <version>3.1.0</version>
+                        <executions>
+                            <execution>
+                                <id>deb</id>
+                                <phase>package</phase>
+                                <goals><goal>run</goal></goals>
+                                <configuration>
+                                    <target>
+                                        <delete dir="${deb.root}"/>
+                                        <copy file="${deb.src}/control" todir="${deb.root}/DEBIAN">
+                                            <filterset>
+                                                <filter token="VERSION" value="${deb.version}"/>
+                                            </filterset>
+                                        </copy>
+                                        <copy file="${deb.src}/${deb.name}" todir="${deb.root}/usr/bin"/>
+                                        <chmod file="${deb.root}/usr/bin/${deb.name}" perm="755"/>
+                                        <copy file="${project.build.directory}/${project.build.finalName}-linux.jar"
+                                              tofile="${deb.root}/usr/lib/${deb.name}/${deb.name}.jar"/>
+                                        <copy file="${deb.src}/${deb.name}.desktop" todir="${deb.root}/usr/share/applications"/>
+                                        <copy file="${project.basedir}/src/main/packaging/icon.svg"
+                                              tofile="${deb.hicolor}/scalable/apps/${deb.name}.svg"/>
+                                        <copy file="${deb.icons}/icon-48.png" tofile="${deb.hicolor}/48x48/apps/${deb.name}.png"/>
+                                        <copy file="${deb.icons}/icon-128.png" tofile="${deb.hicolor}/128x128/apps/${deb.name}.png"/>
+                                        <copy file="${deb.icons}/icon-256.png" tofile="${deb.hicolor}/256x256/apps/${deb.name}.png"/>
+                                        <exec executable="dpkg-deb" failonerror="true">
+                                            <arg value="--root-owner-group"/>
+                                            <arg value="--build"/>
+                                            <arg value="${deb.root}"/>
+                                            <arg value="${project.build.directory}/${deb.name}_${deb.version}_amd64.deb"/>
+                                        </exec>
+                                    </target>
                                 </configuration>
                             </execution>
                         </executions>
