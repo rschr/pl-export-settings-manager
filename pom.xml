@@ -193,6 +193,20 @@
                                     </arguments>
                                 </configuration>
                             </execution>
+                            <!-- jpackage leaves the installers read-only, and since Java 25
+                                 the clean goal can't delete such files -->
+                            <execution>
+                                <id>installers-writable</id>
+                                <phase>package</phase>
+                                <goals><goal>exec</goal></goals>
+                                <configuration>
+                                    <executable>attrib</executable>
+                                    <arguments>
+                                        <argument>-R</argument>
+                                        <argument>${project.build.directory}\installer\*</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
                         </executions>
                     </plugin>
                 </plugins>
