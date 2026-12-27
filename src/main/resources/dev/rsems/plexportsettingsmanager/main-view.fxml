@@ -16,7 +16,7 @@
             <Button fx:id="closeCompareButton" text="%button.closeCompare" onAction="#onCloseCompare"
                     visible="false" managed="false"/>
             <Region HBox.hgrow="ALWAYS"/>
-            <Button text="%button.commonBackup" onAction="#onBackupFolder"/>
+            <Button text="%button.exchangeFolder" onAction="#onBackupFolder"/>
         </HBox>
     </top>
 
@@ -29,7 +29,7 @@
                 <columns>
                     <TableColumn fx:id="leftColumn" sortable="false" reorderable="false"/>
                     <TableColumn fx:id="arrowColumn" sortable="false" reorderable="false" editable="false"
-                                 resizable="false" minWidth="84" maxWidth="84" visible="false"/>
+                                 resizable="false" minWidth="110" maxWidth="110" visible="false"/>
                     <TableColumn fx:id="rightColumn" sortable="false" reorderable="false" editable="false"
                                  visible="false"/>
                 </columns>

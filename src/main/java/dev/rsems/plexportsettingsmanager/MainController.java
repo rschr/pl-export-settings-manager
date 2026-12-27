@@ -14,13 +14,16 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.DirectoryChooser;
@@ -91,9 +94,9 @@ public class MainController {
     private double normalWidth;
 
     private AppSettings appSettings;
-    /** The common backup, or null if there is none. */
+    /** The exchange folder, or null if there is none. */
     private BackupStore backups;
-    /** For the common backup, as a network share can be slow. One thread, so one after the other. */
+    /** For the exchange folder, as a network share can be slow. One thread, so one after the other. */
     private final ExecutorService backupThread = Executors.newSingleThreadExecutor();
 
     // ── Initialization ────────────────────────────────────────────────────────
@@ -118,6 +121,7 @@ public class MainController {
         column.setCellValueFactory(cd -> new ReadOnlyObjectWrapper<>(cd.getValue()));
         column.setCellFactory(col -> new SettingCell(side,
                 row -> comparison.isComparing() ? !row.isIdentical() : row.get(side).isModified(),
+                () -> !comparison.isComparing(),
                 this::showSettingInfoDialog,
                 (setting, name) -> {
                     comparison.rename(setting, name);
@@ -128,28 +132,31 @@ public class MainController {
                 () -> setStatus(text("status.illegalChar"))));
     }
 
-    /** The buttons to copy a setting to the left or to the right, as far as that is possible. */
+    /** The buttons to copy a setting to the left or to the right, as far as that is possible, and to compare it. */
     private class ArrowCell extends TableCell<Row, Row> {
         private final Button toLeft = new Button("\u2190");
         private final Button toRight = new Button("\u2192");
-        private final HBox box = new HBox(4, toLeft, toRight);
+        private final Button info = SettingCell.createInfoButton();
+        private final HBox box = new HBox(4, toLeft, info, toRight);
 
         ArrowCell() {
             setAlignment(Pos.CENTER);
             box.setAlignment(Pos.CENTER);
             toLeft.setOnAction(e -> onCopy(getItem(), Side.LEFT));
             toRight.setOnAction(e -> onCopy(getItem(), Side.RIGHT));
+            info.setOnAction(e -> showRowInfo(getItem()));
         }
 
         @Override
         protected void updateItem(Row row, boolean empty) {
             super.updateItem(row, empty);
-            if (empty || row == null || row.isIdentical()) {
+            if (empty || row == null) {
                 setGraphic(null);
                 return;
             }
-            toLeft.setVisible(row.right() != null && comparison.canCopyTo(Side.LEFT));
-            toRight.setVisible(row.left() != null && comparison.canCopyTo(Side.RIGHT));
+            // Only invisible, so that the info button is always in the middle
+            toLeft.setVisible(!row.isIdentical() && row.right() != null && comparison.canCopyTo(Side.LEFT));
+            toRight.setVisible(!row.isIdentical() && row.left() != null && comparison.canCopyTo(Side.RIGHT));
             setGraphic(box);
         }
     }
@@ -423,7 +430,7 @@ public class MainController {
         refresh(null);
     }
 
-    // ── Common backup ─────────────────────────────────────────────────────────
+    // ── Exchange folder ───────────────────────────────────────────────────────
 
     /** Backs up the installations of this system if there is a folder for that. */
     void startBackups(AppSettings settings) {
@@ -442,7 +449,7 @@ public class MainController {
     }
 
     /**
-     * Updates the common backup in the background, as far as there is something new.
+     * Updates the exchange folder in the background, as far as there is something new.
      *
      * @param changed files that this app has changed; they are also saved if they don't belong to
      *                the highest PhotoLab version
@@ -516,7 +523,7 @@ public class MainController {
         }
     }
 
-    /** @param folder the new folder, or null for no common backup */
+    /** @param folder the new folder, or null for no exchange folder */
     void setBackupFolder(Path folder) {
         try {
             appSettings.setBackupFolder(folder);
@@ -628,7 +635,7 @@ public class MainController {
     }
 
     private boolean confirmDifferences(String header, List<String[]> differences) {
-        Dialog<ButtonType> dialog = tableDialog(text("compare.differences.title"), header, differences,
+        Dialog<ButtonType> dialog = tableDialog(text("compare.differences.title"), header, differences, Set.of(),
                 List.of(text("settingInfo.col.property"), text("compare.left"), text("compare.right")), 700);
         ButtonType overwrite = new ButtonType(text("compare.overwrite.button"), ButtonType.OK.getButtonData());
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, overwrite);
@@ -637,24 +644,94 @@ public class MainController {
 
     private void showSettingInfoDialog(OutputSetting setting) {
         Dialog<ButtonType> dialog = tableDialog(text("settingInfo.dialog.title"),
-                format("settingInfo.dialog.header", setting.getOutputName()), setting.getAllProperties(),
+                format("settingInfo.dialog.header", setting.getOutputName()), setting.getAllProperties(), Set.of(),
                 List.of(text("settingInfo.col.property"), text("settingInfo.col.value")), 560);
         dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
         ModalDialog.showAndWait(dialog);
     }
 
-    /** A resizable dialog without buttons that shows {@code rows} in a table. */
+    /** Shows both settings of a row side by side, or the only one. */
+    private void showRowInfo(Row row) {
+        if (!row.isComplete()) {
+            showSettingInfoDialog(row.left() != null ? row.left() : row.right());
+            return;
+        }
+        String left = row.left().getOutputName();
+        String right = row.right().getOutputName();
+        String header = left.equals(right) ? format("settingInfo.dialog.header", left)
+                : format("settingInfo.dialog.headerBoth", left, right);
+        List<OutputSetting.Field> fields = OutputSetting.sideBySide(row.left(), row.right());
+        List<String[]> all = fields.stream().map(f -> new String[] {f.name(), f.first(), f.second(),
+                fieldNote(f.name(), f.firstName()), fieldNote(f.name(), f.secondName())}).toList();
+        Set<String> different = fields.stream().filter(OutputSetting.Field::isDifferent)
+                .map(OutputSetting.Field::name).collect(Collectors.toSet());
+
+        Dialog<ButtonType> dialog = tableDialog(text("settingInfo.dialog.title"), header, all, different,
+                List.of(text("settingInfo.col.property"), labels.get(Side.LEFT), labels.get(Side.RIGHT)), 860);
+        @SuppressWarnings("unchecked")
+        TableView<String[]> content = (TableView<String[]>) dialog.getDialogPane().getContent();
+        if (!different.isEmpty()) {
+            CheckBox filter = new CheckBox(format("settingInfo.onlyDifferences", different.size()));
+            filter.selectedProperty().addListener((obs, was, only) -> content.getItems().setAll(
+                    all.stream().filter(p -> !only || different.contains(p[0])).toList()));
+            VBox.setVgrow(content, Priority.ALWAYS);
+            dialog.getDialogPane().setContent(new VBox(8, content, filter));
+        }
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        ModalDialog.showAndWait(dialog);
+    }
+
+    /** What to show next to the value if the setting has the field under another name, or not at all. */
+    private String fieldNote(String name, String nameInSetting) {
+        if (nameInSetting == null) return text("settingInfo.missing");
+        return nameInSetting.equals(name) ? null : "(" + nameInSetting + ")";
+    }
+
+    /**
+     * A resizable dialog without buttons that shows {@code rows} in a table.
+     *
+     * @param rows a text for each column, and optionally a note for each but the first
+     * @param bold the rows to emphasize, by the text in their first column
+     */
     @SuppressWarnings("deprecation")
     private Dialog<ButtonType> tableDialog(String title, String header, List<String[]> rows,
-                                           List<String> columns, double width) {
+                                           Set<String> bold, List<String> columns, double width) {
         TableView<String[]> content = new TableView<>();
         content.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         content.setFixedCellSize(26);
+        content.setRowFactory(t -> new TableRow<>() {
+            @Override
+            protected void updateItem(String[] row, boolean empty) {
+                super.updateItem(row, empty);
+                setStyle(!empty && row != null && bold.contains(row[0]) ? "-fx-font-weight: bold;" : "");
+            }
+        });
         for (int i = 0; i < columns.size(); i++) {
             int index = i;
             TableColumn<String[], String> column = new TableColumn<>(columns.get(i));
             column.setSortable(false);
             column.setCellValueFactory(cd -> new ReadOnlyStringWrapper(cd.getValue()[index]));
+            column.setCellFactory(c -> new TableCell<>() {
+                @Override
+                protected void updateItem(String value, boolean empty) {
+                    super.updateItem(value, empty);
+                    setText(empty ? null : value);
+                    String[] row = empty || getTableRow() == null ? null : getTableRow().getItem();
+                    int noteIndex = index + columns.size() - 1;
+                    String note = index > 0 && row != null && noteIndex < row.length ? row[noteIndex] : null;
+                    Label noteLabel = note == null ? null : new Label(note);
+                    if (noteLabel != null) noteLabel.setStyle("-fx-text-fill: #808080; -fx-font-weight: normal;");
+                    setGraphic(noteLabel);
+                    setContentDisplay(ContentDisplay.RIGHT);
+                    // Long values are cut off in the table
+                    Tooltip full = empty || value == null || value.length() < 30 ? null : new Tooltip(value);
+                    if (full != null) {
+                        full.setWrapText(true);
+                        full.setMaxWidth(600);
+                    }
+                    setTooltip(full);
+                }
+            });
             content.getColumns().add(column);
         }
         content.getItems().addAll(rows);

@@ -99,7 +99,7 @@ class ConfigChoices {
         return switch (groupOf(c)) {
             case SYSTEM -> c.location().isEmpty() ? photoLab : photoLab + ", " + c.location();
             case PARTITION -> photoLab + ", " + c.location().replaceFirst("^Windows: ", "");
-            case BACKUP -> c.location().replaceFirst("^Backup: ", "") + ": " + photoLab + ", " + c.formattedTime();
+            case BACKUP -> c.location() + ": " + photoLab + ", " + c.formattedTime();
         };
     }
 

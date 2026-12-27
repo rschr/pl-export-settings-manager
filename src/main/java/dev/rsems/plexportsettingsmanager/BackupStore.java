@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * The common backup: a folder that several PhotoLab installations save their settings to, so that
+ * The exchange folder: a folder that several PhotoLab installations save their settings to, so that
  * the app can pick them up elsewhere, e.g. on another computer or after booting another system.
  * <pre>
  * folder / installation / time / version / user.config
@@ -103,7 +103,7 @@ class BackupStore {
             for (Path version : directories(dir)) {
                 Path file = version.resolve(CONFIG);
                 if (Files.isRegularFile(file)) {
-                    result.add(new PhotoLabConfig(file, "Backup: " + installation.getFileName(), time.get()));
+                    result.add(new PhotoLabConfig(file, installation.getFileName().toString(), time.get()));
                 }
             }
         }

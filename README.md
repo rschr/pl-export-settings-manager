@@ -20,7 +20,8 @@ any entry by clicking on it and using the up/down buttons. If you want, you can 
 you’re done, click Save, and the changes will be saved in PhotoLab. Just in case, the original config is kept as a backup with a 
 timestamp and can be restored as needed, either using the application itself or manually.
 
-A view of every named setting's full parameters-and-values list as in DxO's config file can also be opened.
+A view of every named setting's full parameters-and-values list as in DxO's config file can also be opened. While comparing, it shows 
+both sides next to each other, with the differences in bold.
 
 The app works with the export settings of PhotoLab 3 to 10.
 
@@ -33,12 +34,12 @@ Settings are recognized by their internal Id even if you renamed them on one sid
 several times. Settings are converted to the newer format when you copy them, following what PhotoLab itself does on an update. Copying 
 them to an older format is not possible.
 
-With a **common backup**, PhotoLab installations that can't access each other can still exchange their export settings, for example 
+With an **exchange folder**, PhotoLab installations that can't access each other can still exchange their export settings, for example 
 Windows and Linux on the same computer, or two computers. Choose a folder that both can access, such as one on a shared partition, a 
-network share or a synchronized folder, with "Common Backup…" in the app on each system. Whenever the export settings have changed, the 
+network share or a synchronized folder, with "Exchange Folder…" in the app on each system. Whenever the export settings have changed, the 
 app saves the `user.config` and your own presets there, also if you changed them in PhotoLab: it checks that when it starts, when you open 
-a config and after saving. On the other system, these backups then appear in the list of **Compare/Import**, and you can copy settings from 
-them into the PhotoLab installed there. The last 10 backups of each PhotoLab version are kept. Presets are only saved so far, the app 
+a config and after saving. On the other system, these settings then appear in the list of **Compare/Import**, and you can copy settings from 
+them into the PhotoLab installed there. For each PhotoLab version, the last 10 states are kept. Presets are only saved so far, the app 
 can't compare them yet.
 
 UI languages implemented so far are English and German.

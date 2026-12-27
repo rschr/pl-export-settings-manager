@@ -6,7 +6,7 @@
 
     <groupId>dev.rsems</groupId>
     <artifactId>PLExportSettingsManager</artifactId>
-    <version>0.6.1</version>
+    <version>0.6.3</version>
     <name>PLExportSettingsManager</name>
 
     <properties>

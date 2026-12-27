@@ -40,13 +40,13 @@ class AppSettings {
         return dir.resolve("pl-export-settings-manager").resolve("settings.properties");
     }
 
-    /** The folder for the common backup, if there should be one. */
+    /** The exchange folder, if there should be one. */
     Optional<Path> backupFolder() {
         return Optional.ofNullable(properties.getProperty(BACKUP_FOLDER))
                 .filter(s -> !s.isBlank()).map(Path::of);
     }
 
-    /** @param folder the new folder, or null for no common backup */
+    /** @param folder the new folder, or null for no exchange folder */
     void setBackupFolder(Path folder) throws IOException {
         if (folder == null) {
             properties.remove(BACKUP_FOLDER);

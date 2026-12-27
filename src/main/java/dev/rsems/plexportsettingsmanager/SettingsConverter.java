@@ -36,6 +36,9 @@ public final class SettingsConverter {
 
     public record Result(Element element, List<Note> notes) {}
 
+    /** Fields that only got another name, old to new. */
+    static final Map<String, String> RENAMED = Map.of("SuffixForSnaphot", "VirtualCopySuffix");  // sic
+
     private static final String ARRAYS_NS =
             "http://schemas.microsoft.com/2003/10/Serialization/Arrays";
     private static final String PREFIX = "a";
@@ -122,8 +125,10 @@ public final class SettingsConverter {
             }
             case V9_6 -> {
                 set("DngQuality", "Uncompressed");
-                set("VirtualCopySuffix", get("SuffixForSnaphot"));  // sic
-                fields.remove("SuffixForSnaphot");
+                RENAMED.forEach((oldName, newName) -> {
+                    set(newName, get(oldName));
+                    fields.remove(oldName);
+                });
                 if (get("FormatType").equals("Dng")) set("FormatType", "LinearDng");
             }
             case V10 -> set("AffinityIncludeOriginalLayer", "false");

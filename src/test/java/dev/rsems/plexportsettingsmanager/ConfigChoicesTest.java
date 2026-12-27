@@ -23,7 +23,7 @@ class ConfigChoicesTest {
 
     private PhotoLabConfig backup(String version, int day) {
         return new PhotoLabConfig(dir.resolve("common/loq - Wine (.wine)/2026120" + day).resolve(version)
-                .resolve("user.config"), "Backup: loq - Wine (.wine)", LocalDateTime.of(2026, 12, day, 20, 7));
+                .resolve("user.config"), "loq - Wine (.wine)", LocalDateTime.of(2026, 12, day, 20, 7));
     }
 
     private static List<String> names(List<Entry> entries) { return entries.stream().map(Entry::name).toList(); }

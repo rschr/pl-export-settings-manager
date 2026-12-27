@@ -59,7 +59,7 @@ class BackupStoreTest {
         List<PhotoLabConfig> found = windows.list(Set.of());
         assertEquals(1, found.size());
         PhotoLabConfig backup = found.getFirst();
-        assertEquals("Backup: " + WINE, backup.location());
+        assertEquals(WINE, backup.location());
         assertEquals("10.4.0.569", backup.versionLabel());
         assertEquals(root.resolve(WINE), backup.installationDir());
         assertFalse(backup.isLocal());
@@ -127,7 +127,7 @@ class BackupStoreTest {
         // As if it had been saved much later
         Path dir = windows.list(Set.of(WINE)).getFirst().file().getParent().getParent();
         Files.move(dir, dir.resolveSibling("29991231_120000"));
-        assertEquals(List.of("Backup: LOQ - Windows (Rob)", "Backup: " + WINE),
+        assertEquals(List.of("LOQ - Windows (Rob)", WINE),
                 linux.list(Set.of()).stream().map(PhotoLabConfig::location).toList());
     }
 

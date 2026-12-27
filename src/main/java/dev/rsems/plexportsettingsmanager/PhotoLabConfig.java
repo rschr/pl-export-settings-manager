@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  *
  * @param file       the user.config, in a directory named after its PhotoLab version
  * @param location   where that PhotoLab is installed, e.g. "Wine: ~/.wine"; empty when running on Windows
- * @param backupTime when it was saved, for a config in the common backup; else null
+ * @param backupTime when it was saved, for a config in the exchange folder; else null
  */
 public record PhotoLabConfig(Path file, String location, LocalDateTime backupTime) {
 

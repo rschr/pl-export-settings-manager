@@ -7,11 +7,13 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 
 public class OutputSetting {
 
@@ -101,22 +103,55 @@ public class OutputSetting {
         return props;
     }
 
+    /** Fields that an overwritten setting keeps, so they don't count as differences. */
+    private static final Set<String> KEPT = Set.of("Id", "Enabled");
+
+    /**
+     * A field of two settings. If one of them is in an older format where the field had another
+     * name, {@code name} is the new one.
+     *
+     * @param first      the value in the first setting, or null if there is no such field
+     * @param second     the value in the second setting, or null if there is no such field
+     * @param firstName  the name in the first setting, or null if there is no such field
+     * @param secondName the name in the second setting, or null if there is no such field
+     */
+    public record Field(String name, String first, String second, String firstName, String secondName) {
+
+        /** True also if only one of the settings has this field. The Id and "Enabled" don't count. */
+        public boolean isDifferent() {
+            return !KEPT.contains(name) && !Objects.equals(first, second);
+        }
+    }
+
     /**
      * The fields in which two settings of the same format differ, as {name, first value, second
      * value}. The Id and whether it is selected for export don't count: an overwritten setting
      * keeps these two.
      */
     public static List<String[]> differences(OutputSetting first, OutputSetting second) {
+        return sideBySide(first, second).stream()
+                .map(f -> new String[] {f.name(), Objects.toString(f.first(), ""), Objects.toString(f.second(), "")})
+                .filter(f -> !KEPT.contains(f[0]) && !f[1].equals(f[2])).toList();
+    }
+
+    /** All fields of two settings, also of different formats, in alphabetical order as in the file. */
+    public static List<Field> sideBySide(OutputSetting first, OutputSetting second) {
         Map<String, String> a = first.fields();
         Map<String, String> b = second.fields();
-        Set<String> names = new LinkedHashSet<>(a.keySet());
-        names.addAll(b.keySet());
-        names.removeAll(Set.of("Id", "Enabled"));
-        List<String[]> result = new ArrayList<>();
-        for (String name : names) {
-            String x = a.getOrDefault(name, "");
-            String y = b.getOrDefault(name, "");
-            if (!x.equals(y)) result.add(new String[] {name, x, y});
+        Map<String, String> namesInA = commonNames(a, b);
+        Map<String, String> namesInB = commonNames(b, a);
+        Set<String> names = new TreeSet<>(namesInA.keySet());
+        names.addAll(namesInB.keySet());
+        return names.stream().map(n -> new Field(n, a.get(namesInA.get(n)), b.get(namesInB.get(n)),
+                namesInA.get(n), namesInB.get(n))).toList();
+    }
+
+    /** The names of the fields by the name to show: the new one if a field was renamed and {@code other} has that. */
+    private static Map<String, String> commonNames(Map<String, String> fields, Map<String, String> other) {
+        Map<String, String> result = new HashMap<>();
+        for (String name : fields.keySet()) {
+            String newName = SettingsConverter.RENAMED.get(name);
+            result.put(newName != null && other.containsKey(newName) ? newName : name, name);
         }
         return result;
     }

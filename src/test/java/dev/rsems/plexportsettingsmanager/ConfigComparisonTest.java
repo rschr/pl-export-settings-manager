@@ -82,6 +82,39 @@ class ConfigComparisonTest {
     }
 
     @Test
+    void showsAllFieldsSideBySide() throws Exception {
+        String id = "00000000-0000-0000-0000-000000000001";
+        ConfigComparison c = new ConfigComparison(TestConfigs.write(dir.resolve("a"), "10.4.0.569", V10,
+                TestConfigs.setting(V10, "Web", id, Map.of("VirtualCopySuffix", "", "Enabled", "true"))));
+        c.open(RIGHT, TestConfigs.write(dir.resolve("b"), "8.8.0.649", V6_1,
+                TestConfigs.setting(V6_1, "Web", id, Map.of("SuffixForSnaphot", "_ds", "Enabled", "false"))));
+        Row row = c.rows().getFirst();
+        List<OutputSetting.Field> fields = OutputSetting.sideBySide(row.left(), row.right());
+        List<String> names = fields.stream().map(OutputSetting.Field::name).toList();
+        assertEquals(names.stream().sorted().distinct().toList(), names);
+
+        // Renamed: in one row, under its new name
+        assertFalse(names.contains("SuffixForSnaphot"));
+        OutputSetting.Field suffix = fields.get(names.indexOf("VirtualCopySuffix"));
+        assertEquals(new OutputSetting.Field("VirtualCopySuffix", "", "_ds", "VirtualCopySuffix", "SuffixForSnaphot"),
+                suffix);
+        assertTrue(suffix.isDifferent());
+
+        // New: missing on the older side, and marked
+        OutputSetting.Field affinity = fields.get(names.indexOf("AffinityIncludeOriginalLayer"));
+        assertNull(affinity.second());
+        assertNull(affinity.secondName());
+        assertTrue(affinity.isDifferent());
+        assertFalse(fields.get(names.indexOf("Enabled")).isDifferent());
+        assertFalse(fields.get(names.indexOf("OutputName")).isDifferent());
+
+        // Between two old ones, the old name is the right one
+        List<OutputSetting.Field> old = OutputSetting.sideBySide(row.right(), row.right());
+        assertTrue(old.stream().anyMatch(f -> f.name().equals("SuffixForSnaphot")));
+        assertTrue(old.stream().noneMatch(OutputSetting.Field::isDifferent));
+    }
+
+    @Test
     void copiesSingleSettingsBothWays() throws Exception {
         ConfigComparison c = example();
         c.copy(c.rows().get(0), RIGHT);

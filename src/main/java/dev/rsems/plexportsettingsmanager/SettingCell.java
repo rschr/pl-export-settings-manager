@@ -10,10 +10,14 @@ import javafx.scene.control.TextFormatter;
 import javafx.scene.input.KeyCode;
 
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
-/** Shows the setting of one side with an info button. The name can be edited if the column allows it. */
+/**
+ * Shows the setting of one side, with an info button unless there is one for the whole row.
+ * The name can be edited if the column allows it.
+ */
 class SettingCell extends TableCell<Row, Row> {
 
     private static final int MAX_NAME_LENGTH = 50;
@@ -23,21 +27,28 @@ class SettingCell extends TableCell<Row, Row> {
     private final Predicate<Row> bold;
     private final BiConsumer<OutputSetting, String> onRename;
     private final Runnable onIllegalChar;
-    private final Button infoButton = new Button("i");
+    private final BooleanSupplier hasInfoButton;
+    private final Button infoButton = createInfoButton();
     private TextField textField;
 
-    SettingCell(Side side, Predicate<Row> bold, Consumer<OutputSetting> onInfo,
+    SettingCell(Side side, Predicate<Row> bold, BooleanSupplier hasInfoButton, Consumer<OutputSetting> onInfo,
                 BiConsumer<OutputSetting, String> onRename, Runnable onIllegalChar) {
         this.side = side;
         this.bold = bold;
+        this.hasInfoButton = hasInfoButton;
         this.onRename = onRename;
         this.onIllegalChar = onIllegalChar;
         setAlignment(Pos.CENTER_LEFT);
-        infoButton.setStyle("-fx-background-radius: 1em; -fx-font-style: italic; -fx-font-weight: normal; "
+        infoButton.setOnAction(e -> { if (setting() != null) onInfo.accept(setting()); });
+    }
+
+    static Button createInfoButton() {
+        Button button = new Button("i");
+        button.setStyle("-fx-background-radius: 1em; -fx-font-style: italic; -fx-font-weight: normal; "
                 + "-fx-padding: 0; -fx-min-width: 22; -fx-min-height: 22; "
                 + "-fx-max-width: 22; -fx-max-height: 22;");
-        infoButton.setFocusTraversable(false);
-        infoButton.setOnAction(e -> { if (setting() != null) onInfo.accept(setting()); });
+        button.setFocusTraversable(false);
+        return button;
     }
 
     private OutputSetting setting() {
@@ -57,7 +68,7 @@ class SettingCell extends TableCell<Row, Row> {
             setGraphic(textField);
         } else {
             setText(setting == null ? null : setting.getOutputName());
-            setGraphic(setting == null ? null : infoButton);
+            setGraphic(setting == null || !hasInfoButton.getAsBoolean() ? null : infoButton);
         }
         setStyle(setting != null && bold.test(getItem()) ? "-fx-font-weight: bold;" : "");
     }
