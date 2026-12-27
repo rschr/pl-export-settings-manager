@@ -1,6 +1,8 @@
 package dev.rsems.plexportsettingsmanager;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -29,6 +31,7 @@ class PhotoLabConfigTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)  // Linux paths and symbolic links
     void findsAllWinePrefixes() throws Exception {
         String local = "/drive_c/users/rob/AppData/Local/DxO";
         addConfig(".wine-dxo" + local, "10.4.0.569", 3_000_000);
@@ -49,6 +52,7 @@ class PhotoLabConfigTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)  // Linux paths and symbolic links
     void findsMountedWindowsPartitions() throws Exception {
         String local = "/AppData/Local/DxO";
         addConfig("mnt/my windows/Users/Rob" + local, "10.4.0.569", 1_000_000);
