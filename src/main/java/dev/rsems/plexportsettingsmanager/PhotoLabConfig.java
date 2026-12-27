@@ -63,11 +63,6 @@ public record PhotoLabConfig(Path file, String location, LocalDateTime backupTim
         return backupTime == null && (location.isEmpty() || location.startsWith(WINE));
     }
 
-    /** What distinguishes it from the others of the same installation: the version, and the time of a backup. */
-    public String choiceLabel() {
-        return backupTime == null ? versionLabel() : versionLabel() + " \u2013 " + formattedTime();
-    }
-
     /** For display: the version, and the location if there is one; for a backup the location and time. */
     public String label() {
         if (backupTime != null) return location + ", " + formattedTime();
@@ -75,7 +70,8 @@ public record PhotoLabConfig(Path file, String location, LocalDateTime backupTim
         return location.isEmpty() ? name : name + " (" + location + ")";
     }
 
-    private String formattedTime() {
+    /** The time of a backup in the format of the system. */
+    String formattedTime() {
         return backupTime.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT));
     }
 

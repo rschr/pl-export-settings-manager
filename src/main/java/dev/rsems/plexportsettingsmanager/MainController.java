@@ -159,7 +159,7 @@ public class MainController {
     @FXML
     private void onOpen() {
         if (comparison != null && comparison.isModified(Side.LEFT) && !confirmDiscard()) return;
-        choose("dialog.open.title", "dialog.open.header", PhotoLabConfig.findAll(), null)
+        choose("dialog.open.title", new ConfigChoices(PhotoLabConfig.findAll(), null), null)
                 .ifPresent(c -> openLeft(c.file(), c.label()));
     }
 
@@ -197,13 +197,9 @@ public class MainController {
             found.addAll(backups.list(found.stream().filter(PhotoLabConfig::isLocal).map(backups::nameOf).toList()));
         }
         Path open = comparison.file(Side.LEFT);
-        // Preselect another installation than that of the open file
-        Path installation = found.stream().filter(c -> c.file().equals(open))
-                .map(PhotoLabConfig::installationDir).findFirst().orElse(null);
-        Path preferred = found.stream().map(PhotoLabConfig::installationDir)
-                .filter(d -> !d.equals(installation)).findFirst().orElse(null);
-        choose("dialog.compare.title", "dialog.compare.header",
-                found.stream().filter(c -> !c.file().equals(open)).toList(), preferred)
+        ConfigChoices choices = new ConfigChoices(found, open);
+        String openName = choices.openEntry().map(ConfigChoices.Entry::name).orElse(open.toString());
+        choose("dialog.compare.title", choices, openName)
                 .ifPresent(c -> openRight(c.file(), c.label()));
     }
 
@@ -246,18 +242,20 @@ public class MainController {
     private record Choice(Path file, String label) {}
 
     /**
-     * Lets the user choose one of {@code configs}, or any file with the "Other…" button.
-     * A single config is taken without asking; without any, only the file chooser is shown.
+     * Lets the user choose one of {@code choices}, or any file with the "Other file…" button.
+     * Without any choices, only the file chooser is shown. A single one is opened without asking,
+     * but not compared, as it wouldn't be clear with what.
+     *
+     * @param openName the open settings to compare with, or null if some should be opened
      */
-    private Optional<Choice> choose(String titleKey, String headerKey,
-                                    List<PhotoLabConfig> configs, Path preferredInstallation) {
+    private Optional<Choice> choose(String titleKey, ConfigChoices choices, String openName) {
+        List<ConfigChoices.Entry> entries = choices.entries(true);
         PhotoLabConfig[] chosen = {null};
-        boolean[] wantsChooser = {configs.isEmpty()};
-        if (configs.size() == 1) {
-            chosen[0] = configs.getFirst();
-        } else if (configs.size() > 1) {
-            new ConfigChooserDialog(window(), resources, text(titleKey), text(headerKey),
-                    configs, preferredInstallation)
+        boolean[] wantsChooser = {entries.isEmpty()};
+        if (entries.size() == 1 && openName == null) {
+            chosen[0] = entries.getFirst().config();
+        } else if (!entries.isEmpty()) {
+            new ConfigChooserDialog(window(), resources, choices, openName)
                     .choose(c -> chosen[0] = c, () -> wantsChooser[0] = true);
         }
         if (wantsChooser[0]) {
