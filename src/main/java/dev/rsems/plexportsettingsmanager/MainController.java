@@ -3,6 +3,7 @@ package dev.rsems.plexportsettingsmanager;
 import dev.rsems.plexportsettingsmanager.ConfigComparison.Plan;
 import dev.rsems.plexportsettingsmanager.ConfigComparison.Row;
 import dev.rsems.plexportsettingsmanager.ConfigComparison.Side;
+import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
@@ -10,6 +11,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Dialog;
@@ -21,12 +23,14 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.MessageFormat;
@@ -38,7 +42,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The main window: the settings of the open file, and next to them those of a second file while
@@ -71,6 +79,7 @@ public class MainController {
     @FXML private Button revertButton;
     @FXML private Button saveButton;
     @FXML private Label  statusLabel;
+    @FXML private Label  backupLabel;
 
     // ── State ─────────────────────────────────────────────────────────────────
 
@@ -80,6 +89,12 @@ public class MainController {
     private final Map<Side, Label> headers = new EnumMap<>(Side.class);
     /** Window width to return to after comparing. */
     private double normalWidth;
+
+    private AppSettings appSettings;
+    /** The common backup, or null if there is none. */
+    private BackupStore backups;
+    /** For the common backup, as a network share can be slow. One thread, so one after the other. */
+    private final ExecutorService backupThread = Executors.newSingleThreadExecutor();
 
     // ── Initialization ────────────────────────────────────────────────────────
 
@@ -152,13 +167,13 @@ public class MainController {
     void openLeft(Path file, String label) {
         try {
             if (comparison == null) {
-                comparison = new ConfigComparison(file);
+                comparison = new ConfigComparison(file, isBackup(file));
             } else {
-                if (comparison.isComparing() && Files.isSameFile(file, comparison.file(Side.RIGHT))) {
+                if (comparison.isComparing() && isSameFile(file, comparison.file(Side.RIGHT))) {
                     if (comparison.isModified(Side.RIGHT) && !confirmDiscard()) return;
                     comparison.closeRight();
                 }
-                comparison.open(Side.LEFT, file);
+                comparison.open(Side.LEFT, file, isBackup(file));
             }
         } catch (Exception e) {
             showError("error.load.title", e);
@@ -169,13 +184,18 @@ public class MainController {
                 comparison.format(Side.LEFT).label())
                 + (comparison.isWritable(Side.LEFT) ? "" : " " + text("status.readOnly")));
         refresh(null);
+        backUp(Set.of());
         showConversionNotes();
     }
 
     @FXML
     private void onCompare() {
         if (comparison.isModified(Side.RIGHT) && !confirmDiscard()) return;
-        List<PhotoLabConfig> found = PhotoLabConfig.findAll();
+        List<PhotoLabConfig> found = new ArrayList<>(PhotoLabConfig.findAll());
+        if (backups != null) {
+            // Those of this system are up to date anyway
+            found.addAll(backups.list(found.stream().filter(PhotoLabConfig::isLocal).map(backups::nameOf).toList()));
+        }
         Path open = comparison.file(Side.LEFT);
         // Preselect another installation than that of the open file
         Path installation = found.stream().filter(c -> c.file().equals(open))
@@ -190,11 +210,11 @@ public class MainController {
     /** Compares the open file with another one. */
     void openRight(Path file, String label) {
         try {
-            if (Files.isSameFile(file, comparison.file(Side.LEFT))) {
+            if (isSameFile(file, comparison.file(Side.LEFT))) {
                 showError("dialog.compare.title", text("compare.sameFile"));
                 return;
             }
-            comparison.open(Side.RIGHT, file);
+            comparison.open(Side.RIGHT, file, isBackup(file));
         } catch (Exception e) {
             showError("error.load.title", e);
             return;
@@ -211,6 +231,15 @@ public class MainController {
         comparison.closeRight();
         setStatus("");
         refresh(selected());
+    }
+
+    /** False also if one of the files has disappeared, e.g. because its partition was unmounted. */
+    private static boolean isSameFile(Path a, Path b) {
+        try {
+            return Files.isSameFile(a, b);
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /** A user.config chosen by the user, and how to show it. */
@@ -346,8 +375,11 @@ public class MainController {
 
     @FXML
     private void onSave() {
+        Set<Path> changed = Stream.of(Side.values()).filter(comparison::isModified)
+                .map(comparison::file).collect(Collectors.toSet());
         try {
             comparison.save();
+            backUp(changed);
             setStatus(format("status.saved", LocalTime.now().format(TIME_FMT)));
         } catch (Exception e) {
             showError("error.save.title", e);
@@ -385,11 +417,117 @@ public class MainController {
         }
         try {
             comparison.restore(selected.toPath());
+            backUp(Set.of(comparison.file(Side.LEFT)));
             setStatus(format("status.restored", name, LocalTime.now().format(TIME_FMT)));
         } catch (Exception e) {
             showError("error.restore.title", e);
         }
         refresh(null);
+    }
+
+    // ── Common backup ─────────────────────────────────────────────────────────
+
+    /** Backs up the installations of this system if there is a folder for that. */
+    void startBackups(AppSettings settings) {
+        appSettings = settings;
+        backups = settings.backupFolder().map(BackupStore::new).orElse(null);
+        backUp(Set.of());
+    }
+
+    /** Lets a running backup finish. */
+    void stopBackups() {
+        backupThread.shutdown();
+    }
+
+    private boolean isBackup(Path file) {
+        return backups != null && backups.contains(file);
+    }
+
+    /**
+     * Updates the common backup in the background, as far as there is something new.
+     *
+     * @param changed files that this app has changed; they are also saved if they don't belong to
+     *                the highest PhotoLab version
+     */
+    private void backUp(Set<Path> changed) {
+        BackupStore store = backups;
+        if (store == null) {
+            showBackupState("", null);
+            return;
+        }
+        backupThread.execute(() -> {
+            String state;
+            String details = store.root().toString();
+            if (!store.isAvailable()) {
+                state = text("backup.state.unavailable");
+            } else {
+                state = text("backup.state.ok");
+                for (PhotoLabConfig config : BackupStore.toBackUp(PhotoLabConfig.findAll(), changed)) {
+                    try {
+                        store.backup(config);
+                    } catch (Exception e) {
+                        state = text("backup.state.failed");
+                        details += "\n" + config.label() + ": " + e;
+                    }
+                }
+            }
+            String finalState = state;
+            String finalDetails = details;
+            Platform.runLater(() -> {
+                if (store == backups) showBackupState(finalState, finalDetails);
+            });
+        });
+    }
+
+    private void showBackupState(String state, String details) {
+        backupLabel.setText(state);
+        backupLabel.setTooltip(details == null ? null : new Tooltip(details));
+    }
+
+    @FXML
+    private void onBackupFolder() {
+        Label description = new Label(text("backup.dialog.description"));
+        description.setWrapText(true);
+        Label folder = new Label(backups == null ? text("backup.dialog.none") : backups.root().toString());
+        folder.setWrapText(true);
+        folder.setStyle("-fx-font-weight: bold;");
+        VBox content = new VBox(14, description, folder);
+        content.setPrefWidth(480);
+
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.initOwner(window());
+        dialog.setTitle(text("backup.dialog.title"));
+        dialog.setHeaderText(text("backup.dialog.header"));
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().setMinHeight(Region.USE_PREF_SIZE);
+        ButtonType choose = new ButtonType(text("backup.dialog.choose"), ButtonBar.ButtonData.OTHER);
+        ButtonType off = new ButtonType(text("backup.dialog.off"), ButtonBar.ButtonData.OTHER);
+        dialog.getDialogPane().getButtonTypes().add(choose);
+        if (backups != null) dialog.getDialogPane().getButtonTypes().add(off);
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+
+        ButtonType pressed = ModalDialog.showAndWait(dialog).orElse(ButtonType.CLOSE);
+        if (pressed == choose) {
+            DirectoryChooser chooser = new DirectoryChooser();
+            chooser.setTitle(text("backup.dialog.title"));
+            if (backups != null && backups.isAvailable()) chooser.setInitialDirectory(backups.root().toFile());
+            File selected = chooser.showDialog(window());
+            if (selected != null) setBackupFolder(selected.toPath());
+        } else if (pressed == off) {
+            setBackupFolder(null);
+        }
+    }
+
+    /** @param folder the new folder, or null for no common backup */
+    void setBackupFolder(Path folder) {
+        try {
+            appSettings.setBackupFolder(folder);
+        } catch (Exception e) {
+            showError("error.save.title", e);
+            return;
+        }
+        backups = folder == null ? null : new BackupStore(folder);
+        backUp(Set.of());
     }
 
     public void handleCloseRequest(WindowEvent event) {
@@ -421,7 +559,7 @@ public class MainController {
 
         showCompare(comparing);
         compareButton.setDisable(!open);
-        restoreButton.setDisable(!open);
+        restoreButton.setDisable(!open || !comparison.isWritable(Side.LEFT));
         saveButton.setDisable(!open || !comparison.isModified());
         revertButton.setDisable(!open || !comparison.isModified());
         updateEditButtons();
@@ -468,7 +606,9 @@ public class MainController {
     private String directionHint() {
         List<String> hints = new ArrayList<>();
         if (!comparison.isWritable(Side.LEFT)) hints.add(text("compare.readOnly.left"));
-        if (!comparison.isWritable(Side.RIGHT)) hints.add(text("compare.readOnly.right"));
+        if (!comparison.isWritable(Side.RIGHT)) {
+            hints.add(text(isBackup(comparison.file(Side.RIGHT)) ? "compare.backup.right" : "compare.readOnly.right"));
+        }
         SettingsFormat left = comparison.format(Side.LEFT);
         SettingsFormat right = comparison.format(Side.RIGHT);
         if (left.isBefore(right)) hints.add(format("compare.newer.right", right.label(), left.label()));

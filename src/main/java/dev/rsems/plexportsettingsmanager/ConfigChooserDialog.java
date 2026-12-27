@@ -46,7 +46,7 @@ class ConfigChooserDialog extends Dialog<ButtonType> {
             byInstallation.computeIfAbsent(c.installationDir(), d -> new ArrayList<>()).add(c);
         }
 
-        versions.setConverter(display(PhotoLabConfig::versionLabel));
+        versions.setConverter(display(PhotoLabConfig::choiceLabel));
         ComboBox<List<PhotoLabConfig>> installations = new ComboBox<>();
         installations.setConverter(display(list -> list.getFirst().location()));
         installations.valueProperty().addListener((obs, old, list) -> {

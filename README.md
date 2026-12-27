@@ -33,6 +33,14 @@ Settings are recognized by their internal Id even if you renamed them on one sid
 several times. Settings are converted to the newer format when you copy them, following what PhotoLab itself does on an update. Copying 
 them to an older format is not possible.
 
+With a **common backup**, PhotoLab installations that can't access each other can still exchange their export settings, for example 
+Windows and Linux on the same computer, or two computers. Choose a folder that both can access, such as one on a shared partition, a 
+network share or a synchronized folder, with "Common Backup…" in the app on each system. Whenever the export settings have changed, the 
+app saves the `user.config` and your own presets there, also if you changed them in PhotoLab: it checks that when it starts, when you open 
+a config and after saving. On the other system, these backups then appear in the list of **Compare/Import**, and you can copy settings from 
+them into the PhotoLab installed there. The last 10 backups of each PhotoLab version are kept. Presets are only saved so far, the app 
+can't compare them yet.
+
 UI languages implemented so far are English and German.
 
 The app finds all PhotoLab versions on the system. On Linux, that means **PhotoLab running under Wine** in `~/.wine`, any 
@@ -40,9 +48,9 @@ other `~/.wine…` prefix, `$WINEPREFIX` and the usual places of Bottles, Lutris
 Windows partitions**. If there is more than one installation, you can choose which one to open or import from. (To get PhotoLab running under 
 Wine, see [DxO-PhotoLab-Wine](https://github.com/rschr/DxO-PhotoLab-Wine).)
 
-The application is written – with massive help of Claude Code – in Java with JavaFx. `mvn package` on Linux builds a .deb package for 
+The application is written – with massive help of Claude Code – in Java with JavaFx. `./mvnw package` on Linux builds a .deb package for 
 Debian, Ubuntu and Linux Mint, which needs Java 25 or later. The Windows installers (.msi and .exe) are built on Windows with 
-`mvn -Ppackage-windows package` and include Java. Apple macOS packaging is easy to add, but since I have no Apple myself I didn't do 
+`mvnw.cmd -Ppackage-windows package` and include Java. Apple macOS packaging is easy to add, but since I have no Apple myself I didn't do 
 that yet.
 
 Disclaimer: this is beta software, no warranties that it doesn't break things.

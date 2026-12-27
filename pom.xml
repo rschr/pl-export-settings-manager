@@ -6,7 +6,7 @@
 
     <groupId>dev.rsems</groupId>
     <artifactId>PLExportSettingsManager</artifactId>
-    <version>0.5.0</version>
+    <version>0.6.0</version>
     <name>PLExportSettingsManager</name>
 
     <properties>
@@ -297,6 +297,49 @@
                                             <arg value="--build"/>
                                             <arg value="${deb.root}"/>
                                             <arg value="${project.build.directory}/${deb.name}_${deb.version}_amd64.deb"/>
+                                        </exec>
+                                    </target>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!--
+            ./mvnw -Prelease clean deploy: builds and tests everything, then publishes the .deb to deb.rsems.de.
+            Needs the SSH host alias "deb-publish" in ~/.ssh/config. Nothing is uploaded to a Maven repository.
+        -->
+        <profile>
+            <id>release</id>
+            <properties>
+                <maven.install.skip>true</maven.install.skip>
+                <maven.deploy.skip>true</maven.deploy.skip>
+                <deb.publish.host>deb-publish</deb.publish.host>
+                <!-- debian = public part, private = LAN-only part -->
+                <deb.publish.dir>debian</deb.publish.dir>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-antrun-plugin</artifactId>
+                        <version>3.1.0</version>
+                        <executions>
+                            <execution>
+                                <id>publish-deb</id>
+                                <phase>deploy</phase>
+                                <goals><goal>run</goal></goals>
+                                <configuration>
+                                    <target>
+                                        <exec executable="ssh" failonerror="true"
+                                              input="${project.build.directory}/${deb.name}_${deb.version}_amd64.deb">
+                                            <arg value="-o"/>
+                                            <arg value="BatchMode=yes"/>
+                                            <arg value="${deb.publish.host}"/>
+                                            <arg value="${deb.publish.dir}"/>
+                                            <arg value="${deb.name}_${deb.version}_amd64.deb"/>
                                         </exec>
                                     </target>
                                 </configuration>

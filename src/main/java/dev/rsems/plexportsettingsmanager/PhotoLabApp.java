@@ -13,7 +13,9 @@ import java.util.ResourceBundle;
 
 public class PhotoLabApp extends Application {
 
-    public static final String VERSION = "0.5.0";
+    private MainController controller;
+
+    public static final String VERSION = "0.6.0";
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -23,7 +25,7 @@ public class PhotoLabApp extends Application {
         FXMLLoader loader = new FXMLLoader(
                 PhotoLabApp.class.getResource("main-view.fxml"), bundle);
         Scene scene = new Scene(loader.load());
-        MainController controller = loader.getController();
+        controller = loader.getController();
         stage.setTitle("PL Export Settings Manager " + VERSION);
         stage.setScene(scene);
         stage.setOnCloseRequest(controller::handleCloseRequest);
@@ -32,5 +34,11 @@ public class PhotoLabApp extends Application {
             if (url != null) stage.getIcons().add(new Image(url.toExternalForm()));
         }
         stage.show();
+        controller.startBackups(new AppSettings(AppSettings.defaultFile()));
+    }
+
+    @Override
+    public void stop() {
+        controller.stopBackups();
     }
 }

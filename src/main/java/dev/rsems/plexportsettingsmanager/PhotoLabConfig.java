@@ -4,6 +4,9 @@ import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -19,10 +22,17 @@ import java.util.regex.Pattern;
 /**
  * A user.config found on this computer.
  *
- * @param file     the user.config, in a directory named after its PhotoLab version
- * @param location where that PhotoLab is installed, e.g. "Wine: ~/.wine"; empty when running on Windows
+ * @param file       the user.config, in a directory named after its PhotoLab version
+ * @param location   where that PhotoLab is installed, e.g. "Wine: ~/.wine"; empty when running on Windows
+ * @param backupTime when it was saved, for a config in the common backup; else null
  */
-public record PhotoLabConfig(Path file, String location) {
+public record PhotoLabConfig(Path file, String location, LocalDateTime backupTime) {
+
+    private static final String WINE = "Wine: ";
+
+    public PhotoLabConfig(Path file, String location) {
+        this(file, location, null);
+    }
 
     /** Directories in the home directory whose subdirectories are Wine prefixes. */
     private static final List<String> PREFIX_PARENTS = List.of(
@@ -48,10 +58,25 @@ public record PhotoLabConfig(Path file, String location) {
         return file.getParent().getParent().getParent();
     }
 
-    /** For display, with the location if there is one. */
+    /** True for PhotoLab of the running system, false for a mounted Windows partition or a backup. */
+    public boolean isLocal() {
+        return backupTime == null && (location.isEmpty() || location.startsWith(WINE));
+    }
+
+    /** What distinguishes it from the others of the same installation: the version, and the time of a backup. */
+    public String choiceLabel() {
+        return backupTime == null ? versionLabel() : versionLabel() + " \u2013 " + formattedTime();
+    }
+
+    /** For display: the version, and the location if there is one; for a backup the location and time. */
     public String label() {
+        if (backupTime != null) return location + ", " + formattedTime();
         String name = "PhotoLab " + versionLabel();
         return location.isEmpty() ? name : name + " (" + location + ")";
+    }
+
+    private String formattedTime() {
+        return backupTime.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT));
     }
 
     /**
@@ -76,7 +101,7 @@ public record PhotoLabConfig(Path file, String location) {
             addConfigs(base.resolve("DxO"), "", result);
         } else {
             for (Path prefix : winePrefixes(home, env)) {
-                addUsers(prefix.resolve("drive_c/users"), "Wine: " + shorten(prefix, home), result);
+                addUsers(prefix.resolve("drive_c/users"), WINE + shorten(prefix, home), result);
             }
             for (Path partition : windowsPartitions(mounts)) {
                 addUsers(partition.resolve("Users"), "Windows: " + partition, result);

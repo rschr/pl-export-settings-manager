@@ -52,10 +52,12 @@ class ConfigComparison {
 
     private static final class Config {
         final UserConfigService service = new UserConfigService();
+        final boolean readOnly;
         List<OutputSetting> settings;
         boolean modified;
 
-        Config(Path file) throws Exception {
+        Config(Path file, boolean readOnly) throws Exception {
+            this.readOnly = readOnly;
             service.setConfigFile(file);
             load();
         }
@@ -70,12 +72,21 @@ class ConfigComparison {
     private List<Row> rows = List.of();
 
     ConfigComparison(Path file) throws Exception {
-        open(Side.LEFT, file);
+        this(file, false);
+    }
+
+    ConfigComparison(Path file, boolean readOnly) throws Exception {
+        open(Side.LEFT, file, readOnly);
     }
 
     /** Opens a file on one side. If that fails, everything stays as it was. */
     void open(Side side, Path file) throws Exception {
-        configs.put(side, new Config(file));
+        open(side, file, false);
+    }
+
+    /** @param readOnly don't allow to change the file, even if it would be possible */
+    void open(Side side, Path file, boolean readOnly) throws Exception {
+        configs.put(side, new Config(file, readOnly));
         compare();
     }
 
@@ -101,7 +112,10 @@ class ConfigComparison {
 
     Path file(Side side) { return configs.get(side).service.getConfigFile(); }
 
-    boolean isWritable(Side side) { return configs.get(side).service.isWritable(); }
+    boolean isWritable(Side side) {
+        Config config = configs.get(side);
+        return !config.readOnly && config.service.isWritable();
+    }
 
     boolean isModified(Side side) { return configs.containsKey(side) && configs.get(side).modified; }
 
